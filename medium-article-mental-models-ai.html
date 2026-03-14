@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Think Before You Prompt — A Mental Model Framework for Getting Non-Trivial Output from AI</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Georgia&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #f9f9f9;
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #242424;
+    font-size: 20px;
+    line-height: 1.7;
+  }
+  .page {
+    max-width: 740px;
+    margin: 0 auto;
+    background: #fff;
+    padding: 60px 40px 80px 40px;
+  }
+
+  /* Publication tag */
+  .pub-tag {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    color: #6b6b6b;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    border-left: 3px solid #1a8917;
+    padding-left: 12px;
+  }
+
+  /* Title */
+  h1 {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    color: #191919;
+    margin-bottom: 18px;
+  }
+
+  /* Subtitle */
+  .subtitle {
+    font-family: Georgia, serif;
+    font-size: 22px;
+    color: #6b6b6b;
+    font-weight: 400;
+    line-height: 1.4;
+    margin-bottom: 32px;
+    font-style: italic;
+  }
+
+  /* Author line */
+  .author-line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    color: #6b6b6b;
+    margin-bottom: 36px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid #e6e6e6;
+  }
+  .author-avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-weight: 700; font-size: 16px;
+    flex-shrink: 0;
+  }
+  .author-meta span { display: block; }
+  .author-name { font-weight: 600; color: #242424; font-size: 15px; }
+
+  /* Divider */
+  hr { border: none; border-top: 1px solid #e6e6e6; margin: 40px 0; }
+
+  /* Drop cap opening */
+  .opening::first-letter {
+    float: left;
+    font-size: 64px;
+    line-height: 0.85;
+    margin-right: 8px;
+    margin-top: 8px;
+    font-family: Georgia, serif;
+    color: #191919;
+    font-weight: 700;
+  }
+  .opening {
+    margin-bottom: 24px;
+    font-size: 20px;
+    line-height: 1.7;
+  }
+
+  p { margin-bottom: 24px; font-size: 20px; line-height: 1.7; }
+
+  /* Section headings */
+  h2 {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: #191919;
+    margin-top: 52px;
+    margin-bottom: 16px;
+    letter-spacing: -0.01em;
+  }
+  h3 {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 21px;
+    font-weight: 700;
+    color: #191919;
+    margin-top: 36px;
+    margin-bottom: 12px;
+  }
+
+  /* Pull quote */
+  .pullquote {
+    border-left: 4px solid #191919;
+    margin: 40px 0;
+    padding: 8px 0 8px 28px;
+    font-size: 24px;
+    line-height: 1.45;
+    color: #191919;
+    font-style: italic;
+  }
+
+  /* Highlight box */
+  .highlight-box {
+    background: #f2f9f1;
+    border-left: 4px solid #1a8917;
+    padding: 20px 24px;
+    margin: 32px 0;
+    border-radius: 0 6px 6px 0;
+    font-size: 17px;
+    color: #333;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  .highlight-box strong { color: #1a6e14; }
+
+  /* Code / prompt block */
+  .prompt-block {
+    background: #1e1e2e;
+    color: #cdd6f4;
+    padding: 24px 28px;
+    border-radius: 8px;
+    margin: 28px 0;
+    font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .prompt-block .label {
+    color: #89dceb;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #313244;
+    padding-bottom: 8px;
+  }
+  .prompt-block .comment { color: #6c7086; font-style: italic; }
+  .prompt-block .key { color: #cba6f7; }
+  .prompt-block .val { color: #a6e3a1; }
+
+  /* ── FRAMEWORK DIAGRAM ── */
+  .diagram-wrap {
+    margin: 44px -10px;
+    background: #fafbfc;
+    border: 1px solid #e4e7eb;
+    border-radius: 12px;
+    padding: 28px 18px 20px;
+  }
+  .diagram-caption {
+    text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    color: #888;
+    margin-top: 14px;
+    font-style: italic;
+  }
+
+  /* Principle banner */
+  .principle-banner {
+    background: #dbeafe;
+    border: 1.5px solid #60a5fa;
+    border-radius: 8px;
+    padding: 12px 18px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 13.5px;
+    color: #1e3a5f;
+    margin-bottom: 18px;
+    line-height: 1.5;
+  }
+  .principle-banner strong { color: #1d4ed8; }
+
+  /* Three columns */
+  .phases-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .phase-col {
+    border-radius: 8px;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .phase-col.p1 { background: #ede9fe; border: 1.5px solid #8b5cf6; }
+  .phase-col.p2 { background: #dcfce7; border: 1.5px solid #22c55e; }
+  .phase-col.p3 { background: #fef3c7; border: 1.5px solid #f59e0b; }
+
+  .phase-title {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .p1 .phase-title { color: #6d28d9; }
+  .p2 .phase-title { color: #15803d; }
+  .p3 .phase-title { color: #b45309; }
+
+  .phase-sub {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 10.5px;
+    color: #777;
+    margin-bottom: 6px;
+    font-style: italic;
+  }
+
+  .step-card {
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #1e1e1e;
+    position: relative;
+  }
+  .p1 .step-card { background: #ddd6fe; border: 1px solid #a78bfa; }
+  .p2 .step-card { background: #bbf7d0; border: 1px solid #4ade80; }
+  .p2 .step-card.iter { background: #bef264; border: 1px solid #65a30d; }
+  .p2 .step-card.intuit { background: #86efac; border: 1px solid #16a34a; font-weight: 600; }
+  .p3 .step-card { background: #fef9c3; border: 1px solid #fbbf24; }
+
+  .step-label {
+    font-weight: 800;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 2px;
+  }
+  .p1 .step-label { color: #7c3aed; }
+  .p2 .step-label { color: #166534; }
+  .p3 .step-label { color: #92400e; }
+
+  .arrow-down {
+    text-align: center;
+    color: #aaa;
+    font-size: 14px;
+    line-height: 1;
+    margin: 1px 0;
+  }
+  .loop-label {
+    text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 10px;
+    color: #15803d;
+    font-style: italic;
+    margin-top: 2px;
+  }
+
+  /* Bottom row: mirror + when */
+  .bottom-row { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .mirror-box {
+    background: #e0fdf4;
+    border: 1.5px solid #06b6d4;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #1e1e1e;
+  }
+  .mirror-box .box-title {
+    font-weight: 800; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.05em; color: #0f766e; margin-bottom: 6px;
+  }
+  .mirror-box li { margin-left: 14px; margin-bottom: 3px; }
+  .mirror-box .adversarial { color: #b91c1c; font-weight: 600; }
+
+  .when-box {
+    background: #fff1f2;
+    border: 1.5px solid #f87171;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #1e1e1e;
+  }
+  .when-box .box-title {
+    font-weight: 800; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.05em; color: #b91c1c; margin-bottom: 6px;
+  }
+  .when-box .use { color: #166534; font-weight: 600; }
+  .when-box .skip { color: #b91c1c; font-weight: 600; }
+
+  .footer-banner {
+    background: #1e1e2e;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 13px 18px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    text-align: center;
+    font-style: italic;
+    line-height: 1.6;
+  }
+  /* ── END DIAGRAM ── */
+
+  /* Summary table */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    margin: 28px 0;
+  }
+  .summary-table th {
+    background: #1e1e2e;
+    color: #e2e8f0;
+    padding: 10px 16px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+  .summary-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid #e6e6e6;
+    vertical-align: top;
+    color: #333;
+    line-height: 1.55;
+  }
+  .summary-table tr:nth-child(even) td { background: #f9f9f9; }
+  .summary-table td:first-child { font-weight: 600; color: #191919; white-space: nowrap; }
+
+  /* Closing statement */
+  .closing {
+    background: #191919;
+    color: #f2f2f2;
+    padding: 32px 36px;
+    border-radius: 10px;
+    margin-top: 44px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 19px;
+    line-height: 1.6;
+    font-style: italic;
+    text-align: center;
+  }
+  .closing strong { color: #fff; font-style: normal; font-size: 20px; }
+
+  /* Tags */
+  .tags {
+    margin-top: 44px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tag {
+    background: #f2f2f2;
+    border-radius: 100px;
+    padding: 6px 14px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    color: #555;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="pub-tag">AI · Engineering Mindset · Prompt Engineering</div>
+
+  <h1>Think Before You Prompt</h1>
+  <p class="subtitle">A Mental Model Framework for Getting Non-Trivial Output from AI</p>
+
+  <div class="author-line">
+    <div class="author-avatar">C</div>
+    <div class="author-meta">
+      <span class="author-name">Chetan Dahule</span>
+      <span>8 min read · Published on Medium</span>
+    </div>
+  </div>
+
+  <p class="opening">The most dangerous AI output is not the hallucination. You catch that. It contradicts something you already know, and your internal type-checker throws before you ship it. The dangerous output is the one that is <em>wrong in a direction you were already leaning</em> — the one that takes your half-formed hypothesis, validates it with fluent reasoning, and hands it back to you as a conclusion. You did not get an answer. You got your own bias, peer-reviewed by a machine that has never been wrong enough to develop doubt.</p>
+
+  <p>This is the real failure mode. Garbage in, garbage out is recoverable — you see the garbage, fix the input, and run it again. What you cannot recover from as easily is the output that looks nothing like garbage: a well-structured and internally coherent solution built on a problem that was never properly defined.</p>
+
+  <p>The AI did not mislead you. It completed your reasoning — taking your underspecified input, resolving the ambiguity in the most plausible direction, and returning the result with the confidence of careful reasoning.</p>
+
+  <p>Completion and insight feel identical from the inside. The difference usually becomes visible only from the outside—often after you have already built on it.</p>
+
+  <p>The quality of what you get from AI is not a function of how elegant your prompt is. It is a function of how precisely you have understood the problem before you type a single character. <strong>The prompt is not where the work starts. It is where the work lands.</strong></p>
+
+  <hr/>
+
+  <h2>Why the Prompt Is Not the Starting Point</h2>
+
+  <p>Think of an AI session as a function call with no contract enforcement. You can pass anything — vague, underspecified, or internally contradictory — and rather than throwing an error, the model resolves it. It infers the missing arguments from the nearest plausible values in its training distribution. What comes back passes the type checker, even though the contract was never actually satisfied. The real risk is not the obviously wrong answer — you catch that in review. The risk is the misspecified answer: a well-formed solution to the wrong problem, built on an assumption you never surfaced, coherent all the way down, and one that does not reveal itself until you have shipped three features on top of it. This is not a hallucination — hallucinations break surface coherence. This is quieter: the model overfitting to your own ambiguity and handing it back as insight. The seams are invisible because they were cast from your own material.</p>
+
+  <div class="pullquote">A vague prompt gives AI permission to be generic. A model-backed prompt compels it to be specific.</div>
+
+  <p>The fix is not a smarter template. It is scoping the problem before the session begins — defining the domain, constraints, and known edges — so that when you finally prompt, every token is load-bearing and nothing is left for the model to silently infer on your behalf.</p>
+
+  <hr/>
+
+  <h2>The Framework</h2>
+
+  <!-- ═══════════ EMBEDDED DIAGRAM ═══════════ -->
+  <div class="diagram-wrap">
+
+    <div class="principle-banner">
+      <strong>Core Principle:</strong> AI output = your input model + its training + probabilistic reasoning.&nbsp;&nbsp;
+      Feed shallow thinking — get generic answers.&nbsp;&nbsp;Feed your real model — get real insight.
+    </div>
+
+    <div class="phases-row">
+
+      <!-- PHASE 1 -->
+      <div class="phase-col p1">
+        <div class="phase-title">Phase 1 — Build</div>
+        <div class="phase-sub">Before You Open the Chat</div>
+        <div class="step-card">
+          <span class="step-label">Step 1</span>
+          State the problem in ONE sentence
+        </div>
+        <div class="arrow-down">↓</div>
+        <div class="step-card">
+          <span class="step-label">Step 2</span>
+          Map it — components, connections, edges
+        </div>
+        <div class="arrow-down">↓</div>
+        <div class="step-card">
+          <span class="step-label">Step 3</span>
+          Mark the gaps — where understanding breaks
+        </div>
+        <div class="arrow-down">↓</div>
+        <div class="step-card">
+          <span class="step-label">Measure</span>
+          Can you explain this clearly to someone else?
+        </div>
+      </div>
+
+      <!-- PHASE 2 -->
+      <div class="phase-col p2">
+        <div class="phase-title">Phase 2 — The 5-I Cycle</div>
+        <div class="phase-sub">Interrogate · Isolate · Investigate · Iterate · Intuition</div>
+        <div class="step-card">
+          <span class="step-label">1. Interrogate</span>
+          Code-review the answer. Find the silent assumptions.
+        </div>
+        <div class="arrow-down">↓</div>
+        <div class="step-card">
+          <span class="step-label">2. Isolate</span>
+          Name the gap precisely. Tighten the spec.
+        </div>
+        <div class="arrow-down">↓</div>
+        <div class="step-card">
+          <span class="step-label">3. Investigate</span>
+          Debug the model. Return with explicit gaps.
+        </div>
+        <div class="arrow-down">↓</div>
+        <div class="step-card iter">
+          <span class="step-label">4. Iterate</span>
+          Each pass increases resolution. You are converging.
+        </div>
+        <div class="arrow-down">↓</div>
+        <div class="step-card intuit">
+          <span class="step-label">5. Intuition</span>
+          The model clicks. The insight is yours.
+        </div>
+        <div class="loop-label">↺ repeat until model is coherent</div>
+      </div>
+
+      <!-- PHASE 3 -->
+      <div class="phase-col p3">
+        <div class="phase-title">Phase 3 — Verify &amp; Revise</div>
+        <div class="phase-sub">Outside the AI Loop</div>
+        <div class="step-card">
+          <span class="step-label">Adversarial Prompt</span>
+          Ask AI to argue AGAINST its own answer
+        </div>
+        <div class="arrow-down">↓</div>
+        <div class="step-card">
+          <span class="step-label">External Verify</span>
+          Cross-check sources, evidence, domain expertise
+        </div>
+        <div class="arrow-down">↓</div>
+        <div class="step-card">
+          <span class="step-label">Revise the Model</span>
+          Close gaps. New ones appear. Re-enter at higher resolution.
+        </div>
+      </div>
+
+    </div>
+
+    <div class="bottom-row">
+      <div class="mirror-box">
+        <div class="box-title">Blind-Spot Mirror Prompt — Ask AI to find what you cannot see</div>
+        <ul>
+          <li>My current model: [your understanding in plain language]</li>
+          <li>Known gaps: [what you know you don't know]</li>
+          <li>What gaps haven't I listed? Top 3 questions I should ask? Where does each answer live?</li>
+          <li class="adversarial">Adversarial: Argue against the above. What assumptions are most likely wrong?</li>
+        </ul>
+      </div>
+      <div class="when-box">
+        <div class="box-title">When to Use This Framework</div>
+        <p><span class="use">USE:</span> Solution space is genuinely unclear</p>
+        <p><span class="use">USE:</span> Multiple approaches with real trade-offs</p>
+        <p><span class="use">USE:</span> Problem definition is part of the problem</p>
+        <p><span class="skip">SKIP:</span> Trivial lookups, copy-paste, known answers</p>
+      </div>
+    </div>
+
+    <div class="footer-banner">
+      Garbage in, garbage out — always. &nbsp;Build the model first. &nbsp;Then write the prompt.
+    </div>
+
+    <p class="diagram-caption">Figure 1 — Think Before You Prompt: The Mental Model Framework (Build → 5-I Cycle → Verify &amp; Revise)</p>
+  </div>
+  <!-- ═══════════ END DIAGRAM ═══════════ -->
+
+  <hr/>
+
+  <h2>Phase 1 — Build Your Model Before the Session Starts</h2>
+
+  <p>Build the model offline — before any external input has the chance to contaminate your problem framing. Not inside the chat, and not by prompting your way toward clarity. This is the discipline most people never develop, because AI makes it feel unnecessary right up until the moment it becomes catastrophically clear that it was not.</p>
+
+  <p>Start with one sentence. That sentence is not a constraint — it is a <em>specification gate</em>. If you can write it, you have a problem. If you cannot, you have scope creep before the project has even started — a cluster of adjacent concerns that the AI will happily collapse into one, pick a direction for, and scaffold confidently in the wrong dimension.</p>
+
+  <p>Once the sentence holds, decompose the problem space: components, interfaces, dependencies, and the precise nodes where your mental model goes undefined. Externalize it — a notes file, a whiteboard, a rough architecture sketch. The substrate does not matter. What matters is that the model exists outside your head, where you can audit it without the observer bias of already being inside it.</p>
+
+  <p>You are looking for the delta between what you know, what you are hypothesizing, and what you are silently offloading to the AI.</p>
+
+  <div class="highlight-box">
+    <strong>The real measure is this:</strong> Could you write a failing test right now — scoped tightly enough to pass only when the actual problem is solved? If yes, the specification is ready. If not, that gap in testability is a gap in understanding. Stay here until it closes.
+  </div>
+
+  <h2>Phase 2 — The 5-I Cycle</h2>
+
+  <p>Now open the chat. But your first message is not a question — it is a <em>context handoff</em>. You are not asking the AI to infer what you mean. You are transferring a working specification: the current state of your model, its known boundaries, and the exact coordinates where your understanding terminates.</p>
+
+  <p>Think of it as a PR description written for a reviewer who is technically excellent but has zero domain context. The quality of every response that follows is a direct function of the fidelity of this handoff.</p>
+
+  <p>Not <em>"How do I implement X?"</em> — but: <em>"Here is my current model of X. This is where the abstraction leaks. This is the specific gap I need closed. And here is why the two approaches I have already evaluated do not satisfy the constraint."</em></p>
+
+  <p>That opening message is the highest-leverage prompt in the session. Everything downstream inherits its precision — or its ambiguity.</p>
+
+  <p>Once the model is on the table, run the cycle:</p>
+
+  <h3>1. Interrogate</h3>
+  <p>Read the response the way you would read a pull request from an engineer you respect but do not fully trust yet — not scanning for obvious errors, but looking for the decisions that were made silently.</p>
+
+  <p>Every AI response encodes hidden, load-bearing assumptions: places where you left ambiguity and the model committed to a direction without disclosing it. Find them.</p>
+
+  <p>The question that cuts through is not <em>"Is this wrong?"</em> but <em>"Is the part I feel most comfortable with actually correct — or just familiar?"</em></p>
+
+  <p>Comfort and correctness occupy different registers, and AI is very good at producing the former while bypassing the latter.</p>
+
+  <h3>2. Isolate</h3>
+  <p>Name the gap as a typed definition, not a feeling. Not <em>"this does not feel right"</em> — but <em>"this assumes a stateless request cycle; my system is stateful."</em> Precision here is not pedantry — it is the precondition for a surgical next prompt.</p>
+
+  <p>Then ask: what precondition would make this gap vacuous? That question does not retrieve the answer. It surfaces the right invariant to test next, which is more valuable than any single answer the AI could give you.</p>
+
+  <h3>3. Investigate</h3>
+  <p>Return to the AI with the gap named and bounded. Not <em>"tell me more"</em> — that is the prompt equivalent of <code>console.log(everything)</code>, which produces volume, not signal.</p>
+
+  <p>Instead:</p>
+
+  <p><em>Gap one: I assumed X, but your answer implies Y. Is that correct, and what breaks downstream if it is? Gap two: I do not yet have a pattern for this — give me two candidates with the trade-offs explicit, not just the recommendation.</em></p>
+
+  <p>You are not asking for a better answer. You are debugging the model itself.</p>
+
+  <h3>4. Iterate</h3>
+  <p>Run it again. This is not repetition — it is convergence. Each pass refines the abstraction without restarting it. The questions get smaller and better scoped. The responses get tighter.</p>
+
+  <p>Watch for the inflection point: when you stop generating new ambiguity and start closing open hypotheses faster than they surface. That inflection is your signal that the model is converging on the actual shape of the problem.</p>
+
+  <h3>5. Intuition</h3>
+  <p>At sufficient depth, the frame shifts. You stop parsing answers and start reading the dependency graph directly — which nodes are coupled, where the binding constraint actually lives, which two symptoms you thought were independent failures are in fact the same root cause expressed at different abstraction layers.</p>
+
+  <p>Experienced engineers know this moment. It is not inspiration — it is emergent pattern recognition, the natural output of a model that has finally achieved enough resolution to see its own structure.</p>
+
+  <p>The insight is yours. The AI accelerated the path. It did not author the destination.</p>
+
+  <p>At any point in the cycle, use this prompt to externalize your own blind spots — the unknown unknowns your model cannot surface because you are hypothesizing from inside it:</p>
+
+  <div class="prompt-block">
+    <span class="label">Blind-Spot Mirror Prompt</span>
+    <span class="key">My current model:</span> <span class="val">[your understanding in plain language]</span> &nbsp;<span class="key">Known gaps:</span> <span class="val">[what you know you don't know]</span>
+    <br/><br/><span class="comment">Request:</span>
+    <br/>1. What gaps exist in my model that I haven't listed?
+    <br/>2. What are the three most important questions I should be asking?
+    <br/>3. For each gap — not the answer, but where the answer lives.
+  </div>
+
+  <h2>Phase 3 — Pressure-Test Before You Trust</h2>
+
+  <p>This is the step that vibe coders skip. It is also the step that explains why vibe-coded systems quietly accumulate structural debt that only becomes visible under load, at scale, or at the boundary conditions nobody thought to test — not because the AI's reasoning was wrong, but because the premise it reasoned from was never examined.</p>
+
+  <p>Here is the failure mode in precise terms: the 5-I cycle is a model-refinement loop, not a premise validator. If your initial specification had a corrupted precondition, the loop will not surface it — it will build on it, each iteration deriving more confident conclusions from the same compromised invariant.</p>
+
+  <p>What you end up with is type-safe code built on a corrupt input contract. <em>False coherence</em>: the system passes every internal check because every check shares the same contaminated origin point, and nothing inside the loop has the vantage point to see it.</p>
+
+  <p>Before you build on any output, run two checks.</p>
+
+  <p>First — the adversarial prompt. Force the AI to stress-test its own reasoning:</p>
+
+  <div class="prompt-block">
+    <span class="label">Adversarial Prompt — Run This Before You Build</span>
+    Now argue against the reasoning you just produced.
+    <br/>&#8226; What assumptions in my model are most likely to be wrong?
+    <br/>&#8226; What would break first in production with this approach?
+    <br/>&#8226; What would a skeptical senior engineer say about this?
+  </div>
+
+  <p>Second — take the output outside the loop entirely. Run it against a working implementation. Show it to someone with domain depth who has no investment in agreeing with you.</p>
+
+  <p>This is not distrust of AI. It is the same reflex as writing tests. You do not skip tests because you believe in your own code. You write tests because the distance between what you intended and what you actually built is reliably larger than it feels from the inside.</p>
+
+  <p>The same asymmetry applies here — and it compounds every time you skip this step.</p>
+
+  <h2>Phase 4 — Revise and Re-enter</h2>
+
+  <p>Update the model. Some gaps will close. New ones will surface — and when they do, that is not regression. That is depth: the model has reached a resolution where complexity that was previously invisible is now named.</p>
+
+  <p>Every gap that appears at this stage is a <em>known unknown</em> — bounded, tractable, with a path to resolution. What destroys systems are the <em>unknown unknowns</em>: unchecked preconditions that ship because the specification phase was skipped, truncated, or handed to the AI before the problem was properly understood.</p>
+
+  <p>Re-enter the cycle from this new position. The loop is converging. You are done not when open questions disappear — they rarely do — but when the remaining questions are implementation questions, not conceptual ones, small enough to resolve by writing code.</p>
+
+  <p>That is your green-build signal. The model is production-ready. Everything after this point is execution.</p>
+
+  <hr/>
+
+  <h2>Why Thinking First Changes Everything</h2>
+
+  <p>Vibe coding is genuinely useful. For problems you already understand deeply — where the mental model is complete, the constraints are clear, and you are simply reducing implementation friction — it is fast, effective, and appropriate. Most engineers encounter exactly these kinds of problems every day. For them, vibe coding is the right approach.</p>
+
+  <p>But there is a class of problems where it quietly fails: novel architectures where the constraints are still being discovered, ambiguous requirements where the definition itself is part of the deliverable, systems where the problem is still in motion. On these problems, prompting without thinking first does not save time — it generates technical debt at the speed of autocomplete and ships your own confusion as someone else's incident.</p>
+
+  <p>The sessions feel productive. The code runs. The demo works. The debt does not become visible until later, when it has become load-bearing and expensive to remove.</p>
+
+  <p>Experienced engineers develop a <em>calibrated distrust of fluency</em>. Not because they read about it, but because they have shipped the confidently wrong thing enough times to internalize the asymmetry: a well-structured AI response is not evidence of a well-understood problem. It is evidence that the model received enough signal to generate something coherent. That is a much lower bar.</p>
+
+  <p>Fluency is not correctness. It never was.</p>
+
+  <div class="pullquote">The prompt is only about thirty percent of the work. The other seventy percent is the thinking you did before you opened the chat window.</div>
+
+  <p>Build this as a consistent practice and the nature of what you produce from AI sessions changes fundamentally. You stop extracting answers and start discovering things — structural gaps in tools you use daily, architectural moves that solve three constraints with one decision, solutions you had not considered because you had not yet understood the problem well enough to see them. None of that comes from a better prompt. It comes from a deeper model. The prompt is just the interface through which your thinking acts. Build the thinking first.</p>
+
+  <hr/>
+
+  <h2>Summary</h2>
+
+  <table class="summary-table">
+    <tr><th>Step</th><th>The Discipline</th></tr>
+    <tr><td>Build the model</td><td>One sentence. One map. Define inputs, constraints, and known unknowns before you open the chat.</td></tr>
+    <tr><td>First prompt</td><td>Give AI a spec, not a question. Context-dump your model and name where it breaks down.</td></tr>
+    <tr><td>Interrogate</td><td>Code-review the response. Find the silent assumptions baked into the answer.</td></tr>
+    <tr><td>Isolate</td><td>Define the gap precisely — as a typed constraint, not a feeling. Ask what precondition would make it vacuous.</td></tr>
+    <tr><td>Investigate</td><td>Debug the model. Return with explicit gaps, not follow-up questions.</td></tr>
+    <tr><td>Iterate</td><td>Each pass increases resolution. You are converging, not cycling.</td></tr>
+    <tr><td>Intuition</td><td>Deep enough in, the model clicks. The insight is yours — triggered by the process.</td></tr>
+    <tr><td>Adversarial check</td><td>Ask AI what breaks first in production. Break false coherence before you build on it.</td></tr>
+    <tr><td>Verify externally</td><td>Run it past working code, a domain expert, or a peer with no stake in agreeing.</td></tr>
+    <tr><td>Revise and re-enter</td><td>New gaps are known unknowns. Known unknowns are solvable. Update and go deeper.</td></tr>
+    <tr><td>Measure</td><td>Can you write the code now without second-guessing every decision? Then build.</td></tr>
+  </table>
+
+  <div class="closing">
+    The prompt is not where the work starts.<br/>
+    It is where the work <em>lands</em>.<br/><br/>
+    Understand the problem. Build the model.<br/>
+    Break it deliberately — before production does.<br/>
+    <strong>Then — and only then — write the prompt.</strong>
+  </div>
+
+  <div class="tags">
+    <span class="tag">Vibe Coding</span>
+    <span class="tag">AI Engineering</span>
+    <span class="tag">Prompt Engineering</span>
+    <span class="tag">Mental Models</span>
+    <span class="tag">Software Engineering</span>
+    <span class="tag">Developer Productivity</span>
+  </div>
+
+</div>
+</body>
+</html>
