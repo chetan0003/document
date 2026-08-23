@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clinic Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-50 text-stone-900">
+<div id="app" class="min-h-screen"></div>
+<script>
+const state = {
+  apiBaseUrl: "http://localhost:8080",
+  clinicId: 1,
+  services: [],
+  doctors: [],
+  appointments: [],
+  selectedServiceId: "",
+  selectedDoctorId: "",
+  error: ""
+};
+
+async function api(path, options = {}) {
+  const response = await fetch(state.apiBaseUrl + path, {
+    ...options,
+    headers: {"Content-Type": "application/json", ...(options.headers || {})}
+  });
+  if (!response.ok) throw new Error(await response.text() || "HTTP " + response.status);
+  return response.json();
+}
+
+const esc = v => String(v ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+
+function render() {
+  document.getElementById("app").innerHTML = `
+    <header class="border-b bg-white">
+      <div class="mx-auto max-w-7xl px-6 py-5">
+        <h1 class="text-2xl font-bold">Clinic Dashboard</h1>
+        <p class="text-sm text-stone-500">Appointment management</p>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-7xl space-y-6 px-6 py-6">
+      <section class="rounded-xl border bg-white p-5">
+        <h2 class="mb-4 text-lg font-semibold">API Settings</h2>
+        <div class="grid gap-4 md:grid-cols-2">
+          <label>Spring Boot Base URL
+            <input id="baseUrl" value="${esc(state.apiBaseUrl)}"
+              class="mt-1 w-full rounded-lg border px-3 py-2">
+          </label>
+          <label>Clinic ID
+            <input id="clinicId" type="number" value="${state.clinicId}"
+              class="mt-1 w-full rounded-lg border px-3 py-2">
+          </label>
+        </div>
+        <button onclick="loadDashboard()"
+          class="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-white">
+          Load Dashboard
+        </button>
+      </section>
+
+      <section class="grid gap-6 lg:grid-cols-3">
+        <div class="rounded-xl border bg-white p-5">
+          <h2 class="font-semibold">Services</h2>
+          <div class="mt-4 space-y-2">
+            ${state.services.map(s => `
+              <div class="rounded-lg bg-stone-50 p-3">
+                <div class="font-medium">${esc(s.name)}</div>
+                ${s.durationMinutes ? `<div class="text-sm text-stone-500">${s.durationMinutes} min</div>` : ""}
+              </div>`).join("") || `<p class="text-sm text-stone-500">No services loaded.</p>`}
+          </div>
+        </div>
+
+        <div class="rounded-xl border bg-white p-5">
+          <h2 class="font-semibold">Doctors</h2>
+
+          <label class="mt-4 block text-sm font-medium">
+            Service
+            <select id="serviceSelect" onchange="loadDoctors()"
+              class="mt-1 w-full rounded-lg border px-3 py-2">
+              <option value="">All / Select service</option>
+              ${state.services.map(s => `<option value="${s.id}" ${String(s.id) === String(state.selectedServiceId) ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
+            </select>
+          </label>
+
+          <label class="mt-4 block text-sm font-medium">
+            Doctor
+            <select id="doctorSelect" onchange="loadAppointmentsForDoctor()"
+              class="mt-1 w-full rounded-lg border px-3 py-2">
+              <option value="">All doctors</option>
+              ${state.doctors.map(d => `<option value="${d.id}" ${String(d.id) === String(state.selectedDoctorId) ? "selected" : ""}>${esc(d.name)}${d.specialization ? ` (${esc(d.specialization)})` : ""}</option>`).join("")}
+            </select>
+          </label>
+
+          <div class="mt-4 space-y-2">
+            ${state.doctors.map(d => `
+              <div class="rounded-lg bg-stone-50 p-3">
+                <div class="font-medium">${esc(d.name)}</div>
+                ${d.specialization ? `<div class="text-sm text-stone-500">${esc(d.specialization)}</div>` : ""}
+              </div>`).join("") || `<p class="text-sm text-stone-500">Select a service to load doctors.</p>`}
+          </div>
+        </div>
+
+        <div class="rounded-xl border bg-white p-5">
+          <h2 class="font-semibold">Appointments</h2>
+          <div class="mt-4 space-y-2">
+            ${state.appointments.map(a => `
+              <div class="rounded-lg border p-3">
+                <div class="font-medium">${esc(a.patientName || a.name || "Patient")}</div>
+                <div class="text-sm text-stone-500">
+                  ${esc(a.appointmentDate || "")}
+                  ${a.startTime ? " · " + esc(a.startTime) : ""}
+                </div>
+              </div>`).join("") || `<p class="text-sm text-stone-500">No appointments loaded.</p>`}
+          </div>
+        </div>
+      </section>
+
+      ${state.error ? `<div class="rounded-lg bg-red-50 p-4 text-sm text-red-700">${esc(state.error)}</div>` : ""}
+    </main>`;
+}
+
+async function loadDashboard() {
+  state.apiBaseUrl = document.getElementById("baseUrl").value.trim().replace(/\/$/, "");
+  state.clinicId = Number(document.getElementById("clinicId").value);
+  state.error = "";
+  try {
+    state.services = await api(`/api/clinics/${state.clinicId}/services`);
+    try {
+      state.appointments = await api(`/api/clinics/${state.clinicId}/appointments`);
+      if (!Array.isArray(state.appointments)) state.appointments = [];
+    } catch (_) {
+      state.appointments = [];
+    }
+  } catch (e) {
+    state.error = e.message || "Unable to load dashboard.";
+  }
+  render();
+}
+
+async function loadDoctors() {
+  state.selectedServiceId = document.getElementById("serviceSelect").value;
+  state.selectedDoctorId = "";
+  state.doctors = [];
+  state.appointments = [];
+
+  if (!state.selectedServiceId) {
+    // If service is cleared, show all doctors by loading the clinic-level list.
+    try {
+      state.doctors = await api(`/api/clinics/${state.clinicId}/doctors`);
+      state.error = "";
+    } catch (e) {
+      state.error = e.message || "Unable to load doctors.";
+    }
+    render();
+    return;
+  }
+
+  try {
+    // Doctors are filtered by clinic + selected service.
+    state.doctors = await api(
+      `/api/clinics/${state.clinicId}/doctors?serviceId=${encodeURIComponent(state.selectedServiceId)}`
+    );
+
+    if (!Array.isArray(state.doctors)) state.doctors = [];
+
+    // Service changed, so show appointments for the selected service if your
+    // backend supports serviceId filtering; otherwise keep the existing clinic list.
+    try {
+      state.appointments = await api(
+        `/api/clinics/${state.clinicId}/appointments?serviceId=${encodeURIComponent(state.selectedServiceId)}`
+      );
+      if (!Array.isArray(state.appointments)) state.appointments = [];
+    } catch (_) {
+      state.appointments = [];
+    }
+
+    state.error = "";
+  } catch (e) {
+    state.error = e.message || "Unable to load doctors.";
+  }
+
+  render();
+}
+
+async function loadAppointmentsForDoctor() {
+  state.selectedDoctorId = document.getElementById("doctorSelect").value;
+
+  try {
+    let url = `/api/clinics/${state.clinicId}/appointments`;
+
+    const params = new URLSearchParams();
+
+    // Keep service filter when selected.
+    if (state.selectedServiceId) {
+      params.set("serviceId", state.selectedServiceId);
+    }
+
+    // Add doctor filter only when a doctor is selected.
+    if (state.selectedDoctorId) {
+      params.set("doctorId", state.selectedDoctorId);
+    }
+
+    const query = params.toString();
+    if (query) url += `?${query}`;
+
+    state.appointments = await api(url);
+
+    if (!Array.isArray(state.appointments)) {
+      state.appointments = [];
+    }
+
+    state.error = "";
+  } catch (e) {
+    state.error = e.message || "Unable to load appointments.";
+  }
+
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
